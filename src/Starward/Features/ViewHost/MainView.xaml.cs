@@ -222,6 +222,10 @@ public sealed partial class MainView : UserControl
         NavigationViewItem_SelfQuery.Visibility = CurrentGameFeatureConfig.SupportedPages.Contains(nameof(SelfQueryPage)).ToVisibility();
         NavigationViewItem_GenshinBeyondGacha.Visibility = CurrentGameFeatureConfig.SupportedPages.Contains(nameof(GenshinBeyondGachaPage)).ToVisibility();
 
+        string gachaLogText = GachaLogService.GetGachaLogText(CurrentGameId?.GameBiz ?? default);
+        ToolTipService.SetToolTip(NavigationViewItem_GachaLog, gachaLogText);
+        TextBlock_GachaLog.Text = gachaLogText;
+
         if (CurrentGameId?.GameBiz.IsChinaServer() ?? false)
         {
             ToolTipService.SetToolTip(NavigationViewItem_HoyolabToolbox, Lang.HyperionToolbox);
