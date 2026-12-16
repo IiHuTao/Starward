@@ -430,6 +430,13 @@ public sealed partial class AppBackground : UserControl
 
     private SemaphoreSlim _videoSemaphore = new SemaphoreSlim(1, 1);
 
+    // 视频背景文件不超过该大小时加载到内存播放，避免播放时持续读取硬盘
+    private const long VideoBackgroundMemoryPlaybackMaxFileSize = 32 * 1024 * 1024;
+
+    private MemoryStream? _videoFileBuffer;
+
+    private string? _videoFilePath;
+
     public bool IsVideoPlaying { get; set => SetProperty(ref field, value); }
 
     public int VideoBgVolume
@@ -472,7 +479,7 @@ public sealed partial class AppBackground : UserControl
     }
 
 
-    private void StartMediaPlayer(string file)
+    private void StartMediaPlayer(string file, bool useMemorySource = true)
     {
         if (Path.GetExtension(file).Equals(".webm", StringComparison.OrdinalIgnoreCase))
         {
@@ -499,13 +506,17 @@ public sealed partial class AppBackground : UserControl
             }
         }
         VP9Helper.RegisterVorbisDecoder();
+        _videoFileBuffer?.Dispose();
+        _videoFileBuffer = null;
+        MediaSource source = useMemorySource ? CreateVideoMediaSource(file) : MediaSource.CreateFromUri(new Uri(file));
+        _videoFilePath = file;
         _mediaPlayer = new MediaPlayer
         {
             IsLoopingEnabled = true,
             Volume = VideoBgVolume / 100.0,
             IsMuted = false,
             IsVideoFrameServerEnabled = true,
-            Source = MediaSource.CreateFromUri(new Uri(file)),
+            Source = source,
         };
         _mediaPlayer.CommandManager.IsEnabled = false;
         _mediaPlayer.SystemMediaTransportControls.IsEnabled = false;
@@ -516,12 +527,62 @@ public sealed partial class AppBackground : UserControl
     }
 
 
+    private MediaSource CreateVideoMediaSource(string file)
+    {
+        MemoryStream? buffer = null;
+        try
+        {
+            if (new FileInfo(file).Length <= VideoBackgroundMemoryPlaybackMaxFileSize)
+            {
+                buffer = new MemoryStream(File.ReadAllBytes(file), writable: false);
+                MediaSource source = MediaSource.CreateFromStream(buffer.AsRandomAccessStream(), GetVideoContentType(file));
+                _videoFileBuffer = buffer;
+                return source;
+            }
+        }
+        catch (Exception ex)
+        {
+            buffer?.Dispose();
+            _logger.LogError(ex, "Create video background media source from memory failed, play from file instead");
+        }
+        return MediaSource.CreateFromUri(new Uri(file));
+    }
+
+
+    private static string GetVideoContentType(string file) => Path.GetExtension(file).ToLowerInvariant() switch
+    {
+        ".webm" => "video/webm",
+        ".mkv" => "video/x-matroska",
+        _ => "video/mp4",
+    };
+
+
     private bool _needToInstallVp9VideoExtension;
 
 
     private void MediaPlayer_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
     {
         _logger.LogError(args.ExtendedErrorCode, "Media player failed.");
+        if (!ReferenceEquals(_mediaPlayer, sender))
+        {
+            return;
+        }
+        if (_videoFileBuffer is not null && _videoFilePath is string file)
+        {
+            // 部分视频文件无法从内存流解析，改为直接从文件播放
+            _logger.LogWarning("Video background failed to play from memory, play from file: {file}", file);
+            try
+            {
+                DisposeMediaPlayer();
+                StartMediaPlayer(file, useMemorySource: false);
+                return;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Play video background from file failed");
+                DisposeMediaPlayer();
+            }
+        }
         if (_needToInstallVp9VideoExtension)
         {
             InAppToast.MainWindow?.ShowWithButton(InfoBarSeverity.Warning, null, Lang.AppBackground_VideoDecodingFailedPleaseInstallTheVP9VideoExtensions, Lang.SettingPage_Download, async () => await Launcher.LaunchUriAsync(new("https://apps.microsoft.com/detail/9n4d0msmp0pt")));
@@ -629,10 +690,7 @@ public sealed partial class AppBackground : UserControl
 
     private void DisposeVideoResource()
     {
-        _mediaPlayer?.MediaFailed -= MediaPlayer_MediaFailed;
-        _mediaPlayer?.VideoFrameAvailable -= MediaPlayer_VideoFrameAvailable;
-        _mediaPlayer?.Dispose();
-        _mediaPlayer = null;
+        DisposeMediaPlayer();
         _videoSurface?.Dispose();
         _videoSurface = null;
         _videoImageSource = null;
@@ -640,6 +698,18 @@ public sealed partial class AppBackground : UserControl
         VP9Helper.UnregisterVorbisDecoder();
         IsVideoPlaying = false;
         BackgroundImageSource = null;
+    }
+
+
+    private void DisposeMediaPlayer()
+    {
+        _mediaPlayer?.MediaFailed -= MediaPlayer_MediaFailed;
+        _mediaPlayer?.VideoFrameAvailable -= MediaPlayer_VideoFrameAvailable;
+        _mediaPlayer?.Dispose();
+        _mediaPlayer = null;
+        _videoFileBuffer?.Dispose();
+        _videoFileBuffer = null;
+        _videoFilePath = null;
     }
 
 
