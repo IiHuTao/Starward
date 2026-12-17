@@ -190,6 +190,27 @@ public sealed partial class ImaginariumTheaterPage : PageBase
 
 
 
+    public static List<int> GetNormalMedalRoundList(List<int>? list)
+    {
+        return list?.Take(10).ToList() ?? new List<int>();
+    }
+
+
+
+    public static List<int> GetExtraMedalRoundList(List<int>? list)
+    {
+        return list?.Skip(10).ToList() ?? new List<int>();
+    }
+
+
+
+    public static Visibility ExtraMedalDividerVisibility(List<int>? list)
+    {
+        return list is { Count: > 10 } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+
+
     public static string PerformancesTime(int second)
     {
         var ts = TimeSpan.FromSeconds(second);
