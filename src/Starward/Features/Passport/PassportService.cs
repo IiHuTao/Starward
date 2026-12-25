@@ -159,6 +159,13 @@ internal class PassportService
     }
 
 
+    public async Task<string> GetStokenCookieAsync(PassportUserInfo info, AndroidDeviceInfo? deviceInfo, CancellationToken cancellation = default)
+    {
+        string cookie = await GetWebCookiesAsync(info, deviceInfo, cancellation);
+        return $"{cookie};stoken={info.Stoken};mid={info.Mid};stuid={info.Aid}";
+    }
+
+
     public static List<PassportUserInfoModel> GetAllPassportUserInfos()
     {
         using var dapper = DatabaseService.CreateConnection();

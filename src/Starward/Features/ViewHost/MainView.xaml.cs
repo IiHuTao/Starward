@@ -544,6 +544,27 @@ public sealed partial class MainView : UserControl
     }
 
 
+    [RelayCommand]
+    private async Task CopyCookieAsync()
+    {
+        try
+        {
+            var model = CurrentPassportUser;
+            if (model is null || string.IsNullOrWhiteSpace(model.Stoken))
+            {
+                return;
+            }
+            var deviceInfo = await AppConfig.GetService<GameRecordRoleService>().GetDeviceInfoAsync(model.Region);
+            ClipboardHelper.SetText(await _passportService.GetStokenCookieAsync(model, deviceInfo));
+            InAppToast.MainWindow?.Success(Lang.Common_CopiedToClipboard);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Copy passport cookie");
+        }
+    }
+
+
     private void Button_HypLogout_Click(object sender, RoutedEventArgs e)
     {
         try
