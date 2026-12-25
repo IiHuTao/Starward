@@ -267,7 +267,7 @@
                                                 Visibility="Collapsed">
                                             <FontIcon FontSize="16"
                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                      Glyph="&#xE7E8;"
+                                                      Glyph="&#xF3B1;"
                                                       IsTextScaleFactorEnabled="False" />
                                         </Button>
                                     </StackPanel>
@@ -324,7 +324,7 @@
                                                             ToolTipService.ToolTip="{x:Bind lang:Lang.Common_LogOut, Mode=OneTime}">
                                                         <FontIcon FontSize="16"
                                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                                                  Glyph="&#xE7E8;"
+                                                                  Glyph="&#xF3B1;"
                                                                   IsTextScaleFactorEnabled="False" />
                                                     </Button>
                                                 </Grid>
